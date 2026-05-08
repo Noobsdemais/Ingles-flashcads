@@ -1,0 +1,528 @@
+import { useState, useRef } from "react";
+
+const initialCards = [
+  {
+    id: 1,
+    category: "Cozinha",
+    frontText: "Fork",
+    backText: "Garfo",
+    frontImage: null,
+    backImage: null,
+  },
+  {
+    id: 2,
+    category: "Sala de Estar",
+    frontText: "Couch",
+    backText: "Sofá",
+    frontImage: null,
+    backImage: null,
+  },
+];
+
+export default function FlashcardApp() {
+  const [cards, setCards] = useState(initialCards);
+  const [flipped, setFlipped] = useState({});
+  const [showForm, setShowForm] = useState(false);
+  const [filterCategory, setFilterCategory] = useState("Todas");
+  const [form, setForm] = useState({
+    category: "",
+    frontText: "",
+    backText: "",
+    frontImage: null,
+    backImage: null,
+  });
+  const [previewFront, setPreviewFront] = useState(null);
+  const [previewBack, setPreviewBack] = useState(null);
+  const frontImgRef = useRef();
+  const backImgRef = useRef();
+
+  const categories = ["Todas", ...new Set(cards.map((c) => c.category).filter(Boolean))];
+
+  const handleFlip = (id) => {
+    setFlipped((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleImageUpload = (e, side) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      if (side === "front") {
+        setForm((f) => ({ ...f, frontImage: ev.target.result }));
+        setPreviewFront(ev.target.result);
+      } else {
+        setForm((f) => ({ ...f, backImage: ev.target.result }));
+        setPreviewBack(ev.target.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAdd = () => {
+    if (!form.frontText && !form.frontImage) return;
+    setCards((prev) => [
+      ...prev,
+      { ...form, id: Date.now() },
+    ]);
+    setForm({ category: "", frontText: "", backText: "", frontImage: null, backImage: null });
+    setPreviewFront(null);
+    setPreviewBack(null);
+    setShowForm(false);
+  };
+
+  const handleDelete = (id) => {
+    setCards((prev) => prev.filter((c) => c.id !== id));
+  };
+
+  const filtered = filterCategory === "Todas"
+    ? cards
+    : cards.filter((c) => c.category === filterCategory);
+
+  return (
+    <div style={styles.root}>
+      <style>{css}</style>
+
+      {/* Header */}
+      <header style={styles.header}>
+        <div style={styles.headerInner}>
+          <div>
+            <div style={styles.logo}>🇬🇧 FlashLearn</div>
+            <div style={styles.tagline}>Aprenda inglês com flashcards visuais</div>
+          </div>
+          <button style={styles.addBtn} onClick={() => setShowForm(true)} className="add-btn">
+            + Novo Card
+          </button>
+        </div>
+      </header>
+
+      {/* Category Filter */}
+      <div style={styles.filterBar}>
+        {categories.map((cat) => (
+          <button
+            key={cat}
+            style={{
+              ...styles.filterChip,
+              ...(filterCategory === cat ? styles.filterChipActive : {}),
+            }}
+            onClick={() => setFilterCategory(cat)}
+            className="chip"
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+
+      {/* Cards Grid */}
+      <div style={styles.grid}>
+        {filtered.length === 0 && (
+          <div style={styles.empty}>Nenhum card encontrado. Adicione um novo!</div>
+        )}
+        {filtered.map((card) => (
+          <div key={card.id} style={styles.cardWrap}>
+            {card.category && (
+              <span style={styles.categoryBadge}>{card.category}</span>
+            )}
+            <div
+              className={`card-inner ${flipped[card.id] ? "flipped" : ""}`}
+              style={styles.cardInner}
+              onClick={() => handleFlip(card.id)}
+            >
+              {/* Front */}
+              <div style={{ ...styles.cardFace, ...styles.cardFront }}>
+                <div style={styles.faceLabel}>EN</div>
+                {card.frontImage && (
+                  <img src={card.frontImage} alt="" style={styles.cardImg} />
+                )}
+                <div style={styles.cardText}>{card.frontText}</div>
+                <div style={styles.tapHint}>Toque para virar ↩</div>
+              </div>
+              {/* Back */}
+              <div style={{ ...styles.cardFace, ...styles.cardBack }}>
+                <div style={styles.faceLabel}>PT</div>
+                {card.backImage && (
+                  <img src={card.backImage} alt="" style={styles.cardImg} />
+                )}
+                <div style={styles.cardText}>{card.backText}</div>
+                <div style={styles.tapHint}>Toque para virar ↩</div>
+              </div>
+            </div>
+            <button
+              style={styles.deleteBtn}
+              onClick={(e) => { e.stopPropagation(); handleDelete(card.id); }}
+              title="Excluir card"
+            >
+              🗑
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {/* Modal Form */}
+      {showForm && (
+        <div style={styles.overlay} onClick={() => setShowForm(false)}>
+          <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+            <h2 style={styles.modalTitle}>✨ Novo Flashcard</h2>
+
+            <label style={styles.label}>Categoria</label>
+            <input
+              style={styles.input}
+              placeholder="Ex: Cozinha, Sala, Interações..."
+              value={form.category}
+              onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
+            />
+
+            {/* Front */}
+            <div style={styles.sideBlock}>
+              <div style={styles.sideTitle}>🟦 Frente — Inglês</div>
+              <input
+                style={styles.input}
+                placeholder="Palavra em inglês (ex: Fork)"
+                value={form.frontText}
+                onChange={(e) => setForm((f) => ({ ...f, frontText: e.target.value }))}
+              />
+              <input
+                type="file"
+                accept="image/*"
+                ref={frontImgRef}
+                style={{ display: "none" }}
+                onChange={(e) => handleImageUpload(e, "front")}
+              />
+              <button style={styles.imgBtn} onClick={() => frontImgRef.current.click()} className="img-btn">
+                📷 Adicionar foto
+              </button>
+              {previewFront && (
+                <img src={previewFront} alt="preview" style={styles.preview} />
+              )}
+            </div>
+
+            {/* Back */}
+            <div style={styles.sideBlock}>
+              <div style={styles.sideTitle}>🟨 Verso — Tradução</div>
+              <input
+                style={styles.input}
+                placeholder="Tradução em português (ex: Garfo)"
+                value={form.backText}
+                onChange={(e) => setForm((f) => ({ ...f, backText: e.target.value }))}
+              />
+              <input
+                type="file"
+                accept="image/*"
+                ref={backImgRef}
+                style={{ display: "none" }}
+                onChange={(e) => handleImageUpload(e, "back")}
+              />
+              <button style={styles.imgBtn} onClick={() => backImgRef.current.click()} className="img-btn">
+                📷 Adicionar foto
+              </button>
+              {previewBack && (
+                <img src={previewBack} alt="preview" style={styles.preview} />
+              )}
+            </div>
+
+            <div style={styles.modalActions}>
+              <button style={styles.cancelBtn} onClick={() => setShowForm(false)}>Cancelar</button>
+              <button style={styles.saveBtn} onClick={handleAdd} className="save-btn">Salvar Card</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const styles = {
+  root: {
+    minHeight: "100vh",
+    background: "linear-gradient(135deg, #0f0c29, #302b63, #24243e)",
+    fontFamily: "'Segoe UI', sans-serif",
+    color: "#fff",
+    paddingBottom: 60,
+  },
+  header: {
+    background: "rgba(255,255,255,0.05)",
+    backdropFilter: "blur(12px)",
+    borderBottom: "1px solid rgba(255,255,255,0.1)",
+    padding: "20px 32px",
+  },
+  headerInner: {
+    maxWidth: 900,
+    margin: "0 auto",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  logo: {
+    fontSize: 26,
+    fontWeight: 800,
+    letterSpacing: "-0.5px",
+  },
+  tagline: {
+    fontSize: 13,
+    opacity: 0.6,
+    marginTop: 2,
+  },
+  addBtn: {
+    background: "linear-gradient(135deg, #f7971e, #ffd200)",
+    color: "#1a1a2e",
+    border: "none",
+    borderRadius: 12,
+    padding: "12px 24px",
+    fontWeight: 700,
+    fontSize: 15,
+    cursor: "pointer",
+    transition: "transform 0.15s, box-shadow 0.15s",
+  },
+  filterBar: {
+    maxWidth: 900,
+    margin: "24px auto 0",
+    padding: "0 24px",
+    display: "flex",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  filterChip: {
+    background: "rgba(255,255,255,0.08)",
+    border: "1px solid rgba(255,255,255,0.15)",
+    color: "rgba(255,255,255,0.7)",
+    borderRadius: 20,
+    padding: "6px 18px",
+    fontSize: 13,
+    cursor: "pointer",
+    transition: "all 0.2s",
+  },
+  filterChipActive: {
+    background: "linear-gradient(135deg, #f7971e, #ffd200)",
+    color: "#1a1a2e",
+    border: "1px solid transparent",
+    fontWeight: 700,
+  },
+  grid: {
+    maxWidth: 900,
+    margin: "32px auto",
+    padding: "0 24px",
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
+    gap: 28,
+  },
+  empty: {
+    gridColumn: "1/-1",
+    textAlign: "center",
+    opacity: 0.5,
+    padding: 40,
+    fontSize: 15,
+  },
+  cardWrap: {
+    position: "relative",
+    perspective: "1000px",
+    height: 220,
+  },
+  cardInner: {
+    width: "100%",
+    height: "100%",
+    position: "relative",
+    transformStyle: "preserve-3d",
+    transition: "transform 0.55s cubic-bezier(.4,0,.2,1)",
+    cursor: "pointer",
+    borderRadius: 18,
+  },
+  cardFace: {
+    position: "absolute",
+    inset: 0,
+    borderRadius: 18,
+    backfaceVisibility: "hidden",
+    WebkitBackfaceVisibility: "hidden",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 20,
+    gap: 8,
+    boxShadow: "0 8px 32px rgba(0,0,0,0.3)",
+  },
+  cardFront: {
+    background: "linear-gradient(135deg, #1a1a4e, #2d2d6e)",
+    border: "1px solid rgba(100,100,255,0.3)",
+  },
+  cardBack: {
+    background: "linear-gradient(135deg, #1a3a2e, #2d6e4e)",
+    border: "1px solid rgba(100,255,150,0.3)",
+    transform: "rotateY(180deg)",
+  },
+  faceLabel: {
+    position: "absolute",
+    top: 12,
+    right: 14,
+    fontSize: 11,
+    fontWeight: 700,
+    opacity: 0.5,
+    letterSpacing: 1,
+  },
+  cardImg: {
+    width: 70,
+    height: 70,
+    objectFit: "cover",
+    borderRadius: 10,
+    border: "2px solid rgba(255,255,255,0.2)",
+  },
+  cardText: {
+    fontSize: 22,
+    fontWeight: 700,
+    textAlign: "center",
+    letterSpacing: "-0.3px",
+  },
+  tapHint: {
+    position: "absolute",
+    bottom: 10,
+    fontSize: 10,
+    opacity: 0.35,
+  },
+  categoryBadge: {
+    position: "absolute",
+    top: -12,
+    left: 14,
+    zIndex: 10,
+    background: "linear-gradient(135deg, #f7971e, #ffd200)",
+    color: "#1a1a2e",
+    fontSize: 10,
+    fontWeight: 800,
+    borderRadius: 8,
+    padding: "3px 10px",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+  },
+  deleteBtn: {
+    position: "absolute",
+    top: -10,
+    right: 10,
+    background: "rgba(255,80,80,0.15)",
+    border: "1px solid rgba(255,80,80,0.3)",
+    color: "#ff6b6b",
+    borderRadius: 8,
+    width: 28,
+    height: 28,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    cursor: "pointer",
+    fontSize: 13,
+    zIndex: 10,
+    padding: 0,
+  },
+  overlay: {
+    position: "fixed",
+    inset: 0,
+    background: "rgba(0,0,0,0.7)",
+    backdropFilter: "blur(6px)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 100,
+    padding: 20,
+  },
+  modal: {
+    background: "linear-gradient(135deg, #1a1a3e, #2d2b55)",
+    border: "1px solid rgba(255,255,255,0.12)",
+    borderRadius: 20,
+    padding: "32px 28px",
+    width: "100%",
+    maxWidth: 460,
+    maxHeight: "90vh",
+    overflowY: "auto",
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 800,
+    marginBottom: 20,
+    marginTop: 0,
+  },
+  label: {
+    display: "block",
+    fontSize: 12,
+    fontWeight: 700,
+    opacity: 0.6,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    marginBottom: 6,
+  },
+  input: {
+    width: "100%",
+    background: "rgba(255,255,255,0.07)",
+    border: "1px solid rgba(255,255,255,0.15)",
+    borderRadius: 10,
+    color: "#fff",
+    padding: "11px 14px",
+    fontSize: 14,
+    outline: "none",
+    boxSizing: "border-box",
+    marginBottom: 14,
+  },
+  sideBlock: {
+    background: "rgba(255,255,255,0.04)",
+    borderRadius: 14,
+    padding: "16px",
+    marginBottom: 16,
+    border: "1px solid rgba(255,255,255,0.08)",
+  },
+  sideTitle: {
+    fontWeight: 700,
+    fontSize: 13,
+    marginBottom: 12,
+  },
+  imgBtn: {
+    background: "rgba(255,255,255,0.08)",
+    border: "1px dashed rgba(255,255,255,0.25)",
+    color: "rgba(255,255,255,0.7)",
+    borderRadius: 10,
+    padding: "9px 18px",
+    cursor: "pointer",
+    fontSize: 13,
+    width: "100%",
+    marginBottom: 10,
+  },
+  preview: {
+    width: "100%",
+    maxHeight: 120,
+    objectFit: "cover",
+    borderRadius: 10,
+    marginTop: 4,
+  },
+  modalActions: {
+    display: "flex",
+    gap: 12,
+    marginTop: 8,
+  },
+  cancelBtn: {
+    flex: 1,
+    background: "rgba(255,255,255,0.07)",
+    border: "1px solid rgba(255,255,255,0.15)",
+    color: "rgba(255,255,255,0.7)",
+    borderRadius: 12,
+    padding: "12px",
+    cursor: "pointer",
+    fontSize: 14,
+    fontWeight: 600,
+  },
+  saveBtn: {
+    flex: 2,
+    background: "linear-gradient(135deg, #f7971e, #ffd200)",
+    border: "none",
+    color: "#1a1a2e",
+    borderRadius: 12,
+    padding: "12px",
+    cursor: "pointer",
+    fontSize: 14,
+    fontWeight: 800,
+  },
+};
+
+const css = `
+  .card-inner.flipped { transform: rotateY(180deg); }
+  .add-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(247,151,30,0.4); }
+  .save-btn:hover { filter: brightness(1.1); }
+  .chip:hover { background: rgba(255,255,255,0.14); }
+  .img-btn:hover { background: rgba(255,255,255,0.13); border-color: rgba(255,255,255,0.4); }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+  input::placeholder { color: rgba(255,255,255,0.3); }
+`;
